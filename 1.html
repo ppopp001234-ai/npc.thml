@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>百家樂</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background-color: #fefefe;
+      text-align: center;
+      padding: 30px;
+    }
+    h1 {
+      color: #2c3e50;
+    }
+    .btn {
+      padding: 10px 20px;
+      margin: 10px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    input {
+      padding: 5px;
+      font-size: 16px;
+    }
+    #result, #leaderboard {
+      margin-top: 20px;
+      font-size: 18px;
+    }
+
+    /* 🎬 發牌動畫 */
+    .card-row {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      width: 80px;
+      height: 120px;
+      margin: 0 10px;
+      perspective: 1000px;
+    }
+
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.8s;
+    }
+
+    .card.flip .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-front, .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 8px;
+      font-size: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+    }
+
+    .card-front {
+      background: white;
+      border: 2px solid #333;
+      color: #2c3e50;
+      transform: rotateY(180deg);
+    }
+
+    .card-back {
+      background: linear-gradient(45deg, #2980b9, #6dd5fa);
+      color: white;
+    }
+
+    /* ✨ 勝負閃爍 */
+    .win {
+      color: green;
+      animation: flashWin 1s ease-in-out;
+    }
+
+    .lose {
+      color: red;
+      animation: flashLose 1s ease-in-out;
+    }
+
+    @keyframes flashWin {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.5; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes flashLose {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(0.8); opacity: 0.5; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* 🏆 排行榜滑入 */
+    #leaderboard {
+      animation: slideUp 0.6s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <h1>🎲 百家樂</h1>
+  <p>目前資金：<span id="balance">1000</span> 元</p>
+  <label>下注金額：<input type="number" id="betAmount" value="100"></label><br><br>
+  <button class="btn" onclick="playGame('player')">下注閒家</button>
+  <button class="btn" onclick="playGame('banker')">下注莊家</button>
+  <button class="btn" onclick="playGame('tie')">下注和局</button>
+
+  <div id="cardArea">
+    <h3>閒家</h3>
+    <div id="playerCards" class="card-row"></div>
+    <h3>莊家</h3>
+    <div id="bankerCards" class="card-row"></div>
+  </div>
+
+  <div id="result"></div>
+  <div id="leaderboard"></div>
+
+  <audio id="winSound" src="win.mp3"></audio>
+  <audio id="loseSound" src="lose.mp3"></audio>
+
+  <script>
+    let balance = 1000;
+    let leaderboard = [];
+
+    function drawCard() {
+      const cards = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+      const card = cards[Math.floor(Math.random() * cards.length)];
+      if (card === 'A') return 1;
+      if (['10', 'J', 'Q', 'K'].includes(card)) return 0;
+      return parseInt(card);
+    }
+
+    function total(cards) {
+      return cards.reduce((a, b) => a + b, 0) % 10;
+    }
+
+    function cardLabel(value) {
+      if (value === 1) return 'A';
+      if (value === 0) return 'K';
+      return value.toString();
+    }
+
+    function renderCards(containerId, cards) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+
+      cards.forEach((card, index) => {
+        const cardDiv = document.createElement('div');
+        cardDiv.className = 'card';
+
+        const inner = document.createElement('div');
+        inner.className = 'card-inner';
+
+        const front = document.createElement('div');
+        front.className = 'card-front';
+        front.textContent = card;
+
+        const back = document.createElement('div');
+        back.className = 'card-back';
+        back.textContent = '🂠';
+
+        inner.appendChild(front);
+        inner.appendChild(back);
+        cardDiv.appendChild(inner);
+        container.appendChild(cardDiv);
+
+        setTimeout(() => {
+          cardDiv.classList.add('flip');
+        }, 300 + index * 500);
+      });
+    }
+
+    function playGame(betChoice) {
+      const bet = parseInt(document.getElementById('betAmount').value);
+      if (bet > balance || bet <= 0) {
+        alert("下注金額無效！");
+        return;
+      }
+
+      const playerCardsRaw = [drawCard(), drawCard()];
+      const bankerCardsRaw = [drawCard(), drawCard()];
+      const playerTotal = total(playerCardsRaw);
+      const bankerTotal = total(bankerCardsRaw);
+
+      const playerCards = playerCardsRaw.map(cardLabel);
+      const bankerCards = bankerCardsRaw.map(cardLabel);
+
+      renderCards('playerCards', playerCards);
+      renderCards('bankerCards', bankerCards);
+
+      let winner = '';
+      if (playerTotal > bankerTotal) winner = 'player';
+      else if (bankerTotal > playerTotal) winner = 'banker';
+      else winner = 'tie';
+
+      let winnings = 0;
+      let resultText = '';
+
+      if (betChoice === winner) {
+        if (winner === 'player') winnings = bet;
+        else if (winner === 'banker') winnings = Math.floor(bet * 0.95);
+        else winnings = bet * 8;
+        balance += winnings;
+        document.getElementById('winSound').play();
+        resultText = `<div class="win">✅ 閒家：${playerTotal}，莊家：${bankerTotal}<br>你贏了 ${winnings} 元！</div>`;
+      } else {
+        balance -= bet;
+        document.getElementById('loseSound').play();
+        resultText = `<div class="lose">❌ 閒家：${playerTotal}，莊家：${bankerTotal}<br>你輸了 ${bet} 元。</div>`;
+      }
+
+      document.getElementById('balance').textContent = balance;
+      document.getElementById('result').innerHTML = resultText;
+
+      updateLeaderboard();
+    }
+
+    function updateLeaderboard() {
+      leaderboard.push(balance);
+      leaderboard.sort((a, b) => b - a);
+      leaderboard = leaderboard.slice(0, 3);
+
+      let html = "<h3>🏆 資金排行榜</h3><ol>";
+      leaderboard.forEach((score, index) => {
+        html += `<li>第 ${index + 1} 名：${score} 元</li>`;
+      });
+      html += "</ol>";
+      document.getElementById('leaderboard').innerHTML = html;
+    }
+  </script>
+</body>
+</html>
